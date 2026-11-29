@@ -50,17 +50,17 @@ class AndroidPickelVoiceOutput(
 
     override fun speak(text: String) {
         if (text.isBlank()) return
-        val current = synchronized(lock) {
-            if (ready && !released) engine else null
-        } ?: return
-        current.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "pickel_reply")
+        synchronized(lock) {
+            if (ready && !released) {
+                engine?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "pickel_reply")
+            }
+        }
     }
 
     override fun stop() {
-        val current = synchronized(lock) {
-            if (released) null else engine
+        synchronized(lock) {
+            if (!released) engine?.stop()
         }
-        current?.stop()
     }
 
     override fun shutdown() {
