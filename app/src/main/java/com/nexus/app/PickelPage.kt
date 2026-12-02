@@ -1,5 +1,12 @@
 package com.nexus.app
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -39,7 +46,6 @@ import java.util.Locale
 import io.github.sceneview.Scene
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
-import io.github.sceneview.math.Scale
 import io.github.sceneview.node.SphereNode
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
@@ -49,10 +55,10 @@ import io.github.sceneview.rememberNode
 import kotlin.math.cos
 import kotlin.math.sin
 
-private data class JarvisMessage(val fromUser: Boolean, val text: String)
+private data class PickelMessage(val fromUser: Boolean, val text: String)
 
 @Composable
-fun JarvisPage(
+fun PickelPage(
     modelConfigured: Boolean,
     onAsk: (String, (String?, String?) -> Unit) -> Unit,
     onBack: () -> Unit
@@ -60,7 +66,7 @@ fun JarvisPage(
     val context = LocalContext.current
     val conversation = remember {
         mutableStateListOf(
-            JarvisMessage(false, "Hello, Mr. VOIDEX. It is a pleasure to hear from you. How may I assist you today?")
+            PickelMessage(false, "Hello, Mr. VOIDEX. It is a pleasure to hear from you. How may I assist you today?")
         )
     }
     val listState = rememberLazyListState()
@@ -99,13 +105,13 @@ fun JarvisPage(
         val question = raw.trim()
         if (question.isEmpty() || thinking) return
         input = ""
-        conversation.add(JarvisMessage(true, question))
+        conversation.add(PickelMessage(true, question))
         thinking = true
         status = "PICKEL IS THINKING"
 
         if (!modelConfigured) {
             val message = "My AI connection is not configured yet. Please open Settings and add your provider connection and AI model."
-            conversation.add(JarvisMessage(false, message))
+            conversation.add(PickelMessage(false, message))
             status = "AI CONNECTION REQUIRED"
             thinking = false
             speak(message)
@@ -134,7 +140,7 @@ fun JarvisPage(
             thinking = false
             val reply = response?.takeIf { it.isNotBlank() }
                 ?: "I could not complete that request. ${error ?: "Please check the AI connection in Settings and try again."}"
-            conversation.add(JarvisMessage(false, reply))
+            conversation.add(PickelMessage(false, reply))
             status = if (response.isNullOrBlank()) "CONNECTION ISSUE" else "RESPONSE READY"
             speak(reply)
         }
@@ -343,89 +349,151 @@ private fun FloatingPickelOrb(
     orbScale: Float,
     active: Boolean
 ) {
-    // Filament renders real 3D geometry with depth, perspective and scene lighting.
+    // One real 3D core; the animated color field supplies the fluid, Siri-like energy.
+    // No stacked spheres, orbit rings, or orbiting particle nodes.
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
-
     val coreMaterial = remember(materialLoader) {
         materialLoader.createColorInstance(
-            Color(0xFF9D55E8), metallic = 0.42f, roughness = 0.16f, reflectance = 0.8f
+            Color(0xFF4C237D), metallic = 0.18f, roughness = 0.28f, reflectance = 0.82f
         )
     }
-    val innerMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(
-            Color(0xFFDBB7FF), metallic = 0.12f, roughness = 0.24f, reflectance = 0.7f
-        )
-    }
-    val shellMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(
-            Color(0x448D45C9), metallic = 0.08f, roughness = 0.08f, reflectance = 0.9f
-        )
-    }
-    val particleMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(
-            Color(0xFFE8D2FF), metallic = 0.18f, roughness = 0.2f, reflectance = 0.8f
-        )
-    }
-
     val cameraNode = rememberCameraNode(engine) {
-        position = Position(z = 3.15f)
+        position = Position(z = 3.05f)
     }
     val core = rememberNode(engine) {
-        SphereNode(engine, radius = 0.62f, stacks = 48, slices = 48, materialInstance = coreMaterial)
-    }
-    val inner = rememberNode(engine) {
-        SphereNode(engine, radius = 0.48f, stacks = 40, slices = 40, materialInstance = innerMaterial)
-    }
-    val shell = rememberNode(engine) {
-        SphereNode(engine, radius = 0.69f, stacks = 48, slices = 48, materialInstance = shellMaterial)
-    }
-    val particleA = rememberNode(engine) {
-        SphereNode(engine, radius = 0.045f, stacks = 16, slices = 16, materialInstance = particleMaterial)
-    }
-    val particleB = rememberNode(engine) {
-        SphereNode(engine, radius = 0.032f, stacks = 16, slices = 16, materialInstance = particleMaterial)
-    }
-    val particleC = rememberNode(engine) {
-        SphereNode(engine, radius = 0.038f, stacks = 16, slices = 16, materialInstance = particleMaterial)
+        SphereNode(engine, radius = 0.70f, stacks = 64, slices = 64, materialInstance = coreMaterial)
     }
 
-    Scene(
-        modifier = modifier,
-        engine = engine,
-        cameraNode = cameraNode,
-        mainLightNode = rememberMainLightNode(engine),
-        isOpaque = false,
-        childNodes = listOf(core, inner, shell, particleA, particleB, particleC),
-        onFrame = { frameTimeNanos ->
-            val time = frameTimeNanos / 1_000_000_000f
-            val speed = if (active) 1.35f else 1f
-            val orbit = time * 0.72f * speed
-            val bob = floatY * 0.0045f
-
-            core.position = Position(y = bob)
-            inner.position = Position(y = bob)
-            shell.position = Position(y = bob)
-            core.scale = Scale(orbScale, orbScale, orbScale)
-            inner.scale = Scale(orbScale, orbScale, orbScale)
-            core.rotation = Rotation(x = counterRotation * 0.10f, y = ringRotation * 0.08f)
-            shell.rotation = Rotation(x = counterRotation * 0.22f, y = -ringRotation * 0.12f)
-
-            particleA.position = Position(
-                x = cos(orbit) * 0.92f,
-                y = sin(orbit * 1.12f) * 0.30f + bob,
-                z = sin(orbit) * 0.48f
-            )
-            particleB.position = Position(
-                x = cos(orbit + 2.15f) * 0.88f,
-                y = sin(orbit + 2.15f) * 0.42f + bob,
-                z = sin(orbit + 2.15f) * 0.44f
-            )
-            particleC.position = Position(
-                x = cos(orbit + 4.2f) * 0.96f,
-                y = sin(orbit + 4.2f) * 0.25f + bob,
-                z = sin(orbit + 4.2f) * 0.5f
+    Box(
+        modifier = modifier.graphicsLayer {
+            translationY = floatY
+            scaleX = orbScale
+            scaleY = orbScale
+        }
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension * 0.39f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0x668F55E8),
+                        Color(0x337C42D1),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = radius * 1.7f
+                ),
+                center = center,
+                radius = radius * 1.7f
             )
         }
-    )
+
+        Scene(
+            modifier = Modifier.matchParentSize(),
+            engine = engine,
+            cameraNode = cameraNode,
+            mainLightNode = rememberMainLightNode(engine),
+            isOpaque = false,
+            childNodes = listOf(core),
+            onFrame = { frameTimeNanos ->
+                val time = frameTimeNanos / 1_000_000_000f
+                val speed = if (active) 1.35f else 0.78f
+                core.rotation = Rotation(
+                    x = kotlin.math.sin(time * 0.23f) * 7f,
+                    y = time * 13f * speed
+                )
+            }
+        )
+
+        Canvas(Modifier.matchParentSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension * 0.34f
+            val phase = (ringRotation + counterRotation * 0.38f) * (Math.PI.toFloat() / 180f)
+            val orbClip = Path().apply {
+                addOval(
+                    Rect(
+                        center.x - radius,
+                        center.y - radius,
+                        center.x + radius,
+                        center.y + radius
+                    )
+                )
+            }
+            val pink = if (active) Color(0x99FF76D6) else Color(0x66D58CFF)
+            val blue = if (active) Color(0x7771DFFF) else Color(0x557F8DFF)
+
+            clipPath(orbClip) {
+                val blobA = Offset(
+                    center.x + kotlin.math.cos(phase) * radius * 0.30f,
+                    center.y + kotlin.math.sin(phase * 1.18f) * radius * 0.27f
+                )
+                val blobB = Offset(
+                    center.x + kotlin.math.cos(phase * -0.72f + 2.1f) * radius * 0.34f,
+                    center.y + kotlin.math.sin(phase * 0.86f + 1.4f) * radius * 0.30f
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(pink, Color(0x448D4EEB), Color.Transparent),
+                        center = blobA,
+                        radius = radius * 0.92f
+                    ),
+                    center = blobA,
+                    radius = radius * 0.92f
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(blue, Color(0x338E5DFF), Color.Transparent),
+                        center = blobB,
+                        radius = radius * 0.82f
+                    ),
+                    center = blobB,
+                    radius = radius * 0.82f
+                )
+
+                val flow = Path().apply {
+                    moveTo(center.x - radius, center.y + kotlin.math.sin(phase) * radius * 0.22f)
+                    cubicTo(
+                        center.x - radius * 0.42f,
+                        center.y - radius * 0.62f + kotlin.math.cos(phase) * radius * 0.16f,
+                        center.x + radius * 0.34f,
+                        center.y + radius * 0.58f + kotlin.math.sin(phase * 0.8f) * radius * 0.14f,
+                        center.x + radius,
+                        center.y - kotlin.math.cos(phase * 0.9f) * radius * 0.18f
+                    )
+                }
+                drawPath(
+                    path = flow,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color(0x55F6B8FF),
+                            Color(0x6677DFFF),
+                            Color.Transparent
+                        ),
+                        start = Offset(center.x - radius, center.y),
+                        end = Offset(center.x + radius, center.y)
+                    ),
+                    style = Stroke(width = radius * 0.22f),
+                    alpha = if (active) 0.72f else 0.48f
+                )
+
+                val highlight = Offset(center.x - radius * 0.34f, center.y - radius * 0.42f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0x77FFFFFF),
+                            Color(0x22EAD8FF),
+                            Color.Transparent
+                        ),
+                        center = highlight,
+                        radius = radius * 0.58f
+                    ),
+                    center = highlight,
+                    radius = radius * 0.58f
+                )
+            }
+        }
+    }
 }

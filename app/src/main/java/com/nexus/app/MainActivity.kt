@@ -184,7 +184,7 @@ fun NexusApp() {
     MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = Purple,
         secondary = DeepPurple, onBackground = MainText, onSurface = MainText, onPrimary = Color.White)) {
         Scaffold(containerColor = Night, bottomBar = {
-            if (page != "JARVIS") {
+            if (page != "PICKEL") {
                 NavigationBar(containerColor = Panel, contentColor = MainText) {
                     listOf("Home", "Chat", "Lost Mind", "Memory", "Settings").forEach { tab ->
                         NavigationBarItem(selected = page == tab, onClick = { page = tab },
@@ -198,7 +198,7 @@ fun NexusApp() {
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().background(Night).padding(padding).padding(horizontal = 17.dp)) {
-                if (page != "Chat" && page != "DARK SIDE" && page != "JARVIS") {
+                if (page != "Chat" && page != "DARK SIDE" && page != "PICKEL") {
                     Spacer(Modifier.height(14.dp))
                     Text("N E X U S", color = MainText, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
                     Text("YOUR DIGITAL SPACE  /  " + mode, color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
@@ -208,7 +208,7 @@ fun NexusApp() {
                     "Home" -> HomePage(mode, onChoose = {
                         mode=it; prefs.edit().putString("selected_ai",it).apply(); page="Chat"
                     }, onSecret = { showUnlock=true }, onNavigate = { page=it })
-                    "JARVIS" -> JarvisPage(
+                    "PICKEL" -> PickelPage(
                         modelConfigured = apiKey.isNotBlank() && !models["NEXUS AI"].isNullOrBlank(),
                         onAsk = { prompt, done ->
                             Thread {
@@ -372,7 +372,7 @@ private fun HomePage(
         }
 
         Card(
-            onClick = { onNavigate("JARVIS") },
+            onClick = { onNavigate("PICKEL") },
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF1B1025)),
             shape = RoundedCornerShape(18.dp),
@@ -385,7 +385,7 @@ private fun HomePage(
                     Text("N", color = Color(0xFFE9D5FA), fontSize = 24.sp, fontWeight = FontWeight.Light)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("NEXUS JARVIS", color = MainText, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("PICKEL", color = MainText, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text("Voice-first personal AI assistant", color = Muted, fontSize = 10.sp)
                     Text("OPEN ASSISTANT  ›", color = Color(0xFFD7B8F2), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }

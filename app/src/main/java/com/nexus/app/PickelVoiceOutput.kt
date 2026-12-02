@@ -22,34 +22,54 @@ class AndroidPickelVoiceOutput(
     context: Context,
     private val onReady: (Boolean) -> Unit
 ) : PickelVoiceOutput {
+    private val lock = Any()
     private var ready = false
+    private var released = false
     private var engine: TextToSpeech? = null
 
     init {
         engine = TextToSpeech(context.applicationContext) { status ->
-            ready = status == TextToSpeech.SUCCESS
-            if (ready) {
-                engine?.setLanguage(Locale.US)
-                engine?.setPitch(0.80f)
-                engine?.setSpeechRate(0.90f)
+            synchronized(lock) {
+                if (!released) {
+                    val initialized = status == TextToSpeech.SUCCESS
+                    val languageStatus = if (initialized) {
+                        engine?.setLanguage(Locale.US) ?: TextToSpeech.ERROR
+                    } else {
+                        TextToSpeech.ERROR
+                    }
+                    ready = initialized && SpeechLanguageSupport.isAvailable(languageStatus)
+                    if (ready) {
+                        engine?.setPitch(0.80f)
+                        engine?.setSpeechRate(0.90f)
+                    }
+                    if (!released) onReady(ready)
+                }
             }
-            onReady(ready)
         }
     }
 
     override fun speak(text: String) {
-        if (!ready || text.isBlank()) return
-        engine?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "pickel_reply")
+        if (text.isBlank()) return
+        synchronized(lock) {
+            if (ready && !released) {
+                engine?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "pickel_reply")
+            }
+        }
     }
 
     override fun stop() {
-        engine?.stop()
+        synchronized(lock) {
+            if (!released) engine?.stop()
+        }
     }
 
     override fun shutdown() {
-        ready = false
-        engine?.stop()
-        engine?.shutdown()
-        engine = null
+        val current = synchronized(lock) {
+            released = true
+            ready = false
+            engine.also { engine = null }
+        }
+        current?.stop()
+        current?.shutdown()
     }
 }
